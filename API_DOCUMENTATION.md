@@ -1,756 +1,1360 @@
-# EduSphere — API Reference Documentation
+# Lab Test Booking App — API Documentation
 
-> **Base URL:** `http://localhost:8080/api/v1`
-> **Auth:** JWT Bearer Token — include `Authorization: Bearer <token>` on all protected routes.
-> **Content-Type:** `application/json`
+> **Base URL:** `https://api.labtest.example.com/v1`
+>
+> **Note:** The current implementation uses a local `MockDataService` (in `lib/services/mock_data_service.dart`) to simulate all network calls. This document describes the **intended REST API contract** that the app is designed around. All request/response shapes are derived from the Flutter data models.
 
 ---
 
 ## Table of Contents
 
 1. [Authentication](#1-authentication)
-2. [Users](#2-users)
-3. [Students](#3-students)
-4. [Faculty](#4-faculty)
-5. [Departments](#5-departments)
-6. [Courses](#6-courses)
-7. [Curriculum](#7-curriculum)
-8. [Exams](#8-exams)
-9. [Grades](#9-grades)
-10. [Workload](#10-workload)
-11. [Thesis](#11-thesis)
-12. [Student Documents](#12-student-documents)
-13. [Research Projects](#13-research-projects)
-14. [Notifications](#14-notifications)
-15. [Audit Logs](#15-audit-logs)
-16. [Audits](#16-audits)
-17. [Compliance Records](#17-compliance-records)
-18. [Reports](#18-reports)
-19. [Error Responses](#19-error-responses)
-20. [Enum Reference](#20-enum-reference)
+   - [POST /auth/login](#post-authlogin)
+   - [POST /auth/register](#post-authregister)
+   - [POST /auth/logout](#post-authlogout)
+2. [Banners](#2-banners)
+   - [GET /banners](#get-banners)
+3. [Organs](#3-organs)
+   - [GET /organs](#get-organs)
+4. [Diseases](#4-diseases)
+   - [GET /diseases](#get-diseases)
+5. [Services (Lab Tests)](#5-services-lab-tests)
+   - [GET /services/popular](#get-servicespopular)
+   - [GET /services/by-organ/:organName](#get-servicesby-organorganname)
+   - [GET /services/by-disease/:diseaseName](#get-servicesby-diseasediseasename)
+   - [GET /services/:id](#get-servicesid)
+6. [Labs](#6-labs)
+   - [GET /labs](#get-labs)
+   - [GET /labs/:id](#get-labsid)
+   - [GET /labs/by-service/:serviceId](#get-labsby-serviceserviceid)
+7. [Bookings](#7-bookings)
+   - [GET /bookings](#get-bookings)
+   - [POST /bookings](#post-bookings)
+   - [GET /bookings/:id](#get-bookingsid)
+   - [PATCH /bookings/:id/cancel](#patch-bookingsidcancel)
+8. [Family Members](#8-family-members)
+   - [GET /users/me/family-members](#get-usersme-family-members)
+   - [POST /users/me/family-members](#post-usersme-family-members)
+   - [DELETE /users/me/family-members/:id](#delete-usersme-family-membersid)
+9. [Payments](#9-payments)
+   - [GET /payments](#get-payments)
+   - [POST /payments/initiate](#post-paymentsinitiate)
+   - [GET /payments/:id](#get-paymentsid)
+10. [User Profile](#10-user-profile)
+    - [GET /users/me](#get-usersme)
+    - [PATCH /users/me](#patch-usersme)
+
+---
+
+## Common Conventions
+
+### Authentication
+All protected routes require a Bearer token in the Authorization header:
+
+```
+Authorization: Bearer <access_token>
+```
+
+### Response Envelope
+All responses follow this structure:
+
+```json
+{
+  "success": true,
+  "data": { ... },
+  "message": "OK"
+}
+```
+
+### Error Response
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "ERROR_CODE",
+    "message": "Human-readable error description"
+  }
+}
+```
+
+### HTTP Status Codes
+
+| Code | Meaning                  |
+|------|--------------------------|
+| 200  | OK                       |
+| 201  | Created                  |
+| 400  | Bad Request              |
+| 401  | Unauthorized             |
+| 403  | Forbidden                |
+| 404  | Not Found                |
+| 422  | Unprocessable Entity     |
+| 500  | Internal Server Error    |
 
 ---
 
 ## 1. Authentication
 
-| Method | Endpoint | Description | Auth Required |
-|--------|----------|-------------|---------------|
-| `POST` | `/auth/register` | Register a new user | ❌ |
-| `POST` | `/auth/login` | Login and receive JWT | ❌ |
-| `POST` | `/auth/logout` | Invalidate current JWT | ✅ |
-| `POST` | `/auth/refresh` | Refresh access token | ✅ |
-| `POST` | `/auth/change-password` | Change own password | ✅ |
+### POST /auth/login
 
-### `POST /auth/register`
+Authenticates a user with phone number and password. Returns an access token and user profile on success.
+
+**Auth Required:** ❌ No
+
+**Request Body:**
+
 ```json
-// Request Body
 {
-  "name": "John Doe",
-  "email": "john.doe@edusphere.com",
-  "phone": "+911234567890",
-  "password": "StrongP@ss123",
-  "role": "STUDENT"         // Role enum: STUDENT | FACULTY | ADMINISTRATOR | DEPARTMENT_HEAD | COMPLIANCE_OFFICER | REGULATOR
-}
-
-// 201 Created
-{
-  "id": "uuid",
-  "name": "John Doe",
-  "email": "john.doe@edusphere.com",
-  "role": "STUDENT",
-  "status": "ACTIVE"
+  "phone": "9876543210",
+  "password": "yourPassword123"
 }
 ```
 
-### `POST /auth/login`
+| Field    | Type   | Required | Description                    |
+|----------|--------|----------|--------------------------------|
+| phone    | string | ✅ Yes   | Registered mobile phone number |
+| password | string | ✅ Yes   | User's account password        |
+
+**Success Response `200 OK`:**
+
 ```json
-// Request Body
 {
-  "email": "john.doe@edusphere.com",
-  "password": "StrongP@ss123"
-}
-
-// 200 OK
-{
-  "accessToken": "eyJ...",
-  "refreshToken": "eyJ...",
-  "expiresIn": 3600
-}
-```
-
-### `POST /auth/change-password`
-```json
-// Request Body
-{
-  "currentPassword": "OldP@ss123",
-  "newPassword": "NewP@ss456"
-}
-// 204 No Content
-```
-
----
-
-## 2. Users
-
-> **Roles:** `ADMINISTRATOR`
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/users` | List all users (paginated) |
-| `GET` | `/users/{id}` | Get user by ID |
-| `PATCH` | `/users/{id}/status` | Activate / deactivate a user |
-| `DELETE` | `/users/{id}` | Soft-delete a user |
-
-### `GET /users`
-```
-Query Params:
-  page   int     default: 0
-  size   int     default: 20
-  role   string  filter by Role enum
-  status string  filter by Status enum
-```
-```json
-// 200 OK
-{
-  "content": [
-    {
-      "id": "uuid",
-      "name": "string",
-      "email": "string",
-      "phone": "string",
-      "role": "STUDENT",
-      "status": "ACTIVE",
-      "createdAt": "2025-01-01T00:00:00Z"
+  "success": true,
+  "data": {
+    "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "user": {
+      "id": "u1",
+      "name": "Test User",
+      "phone": "9876543210"
     }
-  ],
-  "totalElements": 150,
-  "totalPages": 8,
-  "page": 0,
-  "size": 20
+  },
+  "message": "Login successful"
 }
 ```
 
-### `PATCH /users/{id}/status`
-```json
-// Request Body
-{ "status": "INACTIVE" }
-// 200 OK — returns updated User
-```
-
----
-
-## 3. Students
-
-> **Roles:** `STUDENT` (own data), `ADMINISTRATOR`, `DEPARTMENT_HEAD`
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/students` | Register a new student |
-| `GET` | `/students` | List all students (paginated) |
-| `GET` | `/students/{id}` | Get student by ID |
-| `PUT` | `/students/{id}` | Update student profile |
-| `DELETE` | `/students/{id}` | Remove student |
-| `GET` | `/students/{id}/grades` | Get all grades for student |
-| `GET` | `/students/{id}/documents` | Get all documents for student |
-| `GET` | `/students/{id}/thesis` | Get thesis for student |
-
-### `POST /students`
-```json
-// Request Body
-{
-  "name": "Jane Smith",
-  "email": "jane.smith@edusphere.com",
-  "phone": "+919876543210",
-  "password": "SecureP@ss1",
-  "dob": "2002-05-15",
-  "gender": "FEMALE",
-  "address": "123 Main St, City"
-  // enrollmentDate is auto-set by @PrePersist
-}
-
-// 201 Created
-{
-  "id": "uuid",
-  "name": "Jane Smith",
-  "email": "jane.smith@edusphere.com",
-  "role": "STUDENT",
-  "dob": "2002-05-15",
-  "gender": "FEMALE",
-  "address": "123 Main St, City",
-  "enrollmentDate": "2025-02-26T00:00:00Z",
-  "status": "ACTIVE"
-}
-```
-
----
-
-## 4. Faculty
-
-> **Roles:** `FACULTY` (own data), `ADMINISTRATOR`, `DEPARTMENT_HEAD`
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/faculty` | Register a new faculty member |
-| `GET` | `/faculty` | List all faculty (paginated) |
-| `GET` | `/faculty/{id}` | Get faculty by ID |
-| `PUT` | `/faculty/{id}` | Update faculty profile |
-| `DELETE` | `/faculty/{id}` | Remove faculty |
-| `GET` | `/faculty/{id}/workload` | Get workload entries for faculty |
-| `GET` | `/faculty/{id}/research-projects` | Get research projects led by faculty |
-
-### `POST /faculty`
-```json
-// Request Body
-{
-  "name": "Dr. Alan Turing",
-  "email": "alan.turing@edusphere.com",
-  "phone": "+441234567890",
-  "password": "Fa9ulty@Pass",
-  "departmentId": "uuid",
-  "position": "Associate Professor"
-  // joinDate auto-set by @PrePersist
-}
-// 201 Created — returns Faculty object
-```
-
----
-
-## 5. Departments
-
-> **Roles:** `ADMINISTRATOR`
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/departments` | Create a department |
-| `GET` | `/departments` | List all departments |
-| `GET` | `/departments/{id}` | Get department by ID |
-| `PUT` | `/departments/{id}` | Update department details |
-| `PATCH` | `/departments/{id}/head` | Assign / change department head |
-| `DELETE` | `/departments/{id}` | Remove department |
-| `GET` | `/departments/{id}/faculty` | List faculty in department |
-| `GET` | `/departments/{id}/courses` | List courses in department |
-
-### `POST /departments`
-```json
-// Request Body
-{
-  "departmentName": "Computer Science",
-  "departmentCode": "CS101",
-  "contactInfo": "cs@edusphere.com",
-  "status": "ACTIVE",
-  "headId": "uuid"   // optional — can be assigned later via PATCH /head
-}
-// 201 Created
-```
-
-### `PATCH /departments/{id}/head`
-```json
-// Request Body
-{ "headId": "uuid" }
-// 200 OK — returns updated Department
-```
-
----
-
-## 6. Courses
-
-> **Roles:** `ADMINISTRATOR`, `DEPARTMENT_HEAD`
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/courses` | Create a new course |
-| `GET` | `/courses` | List all courses (paginated) |
-| `GET` | `/courses/{id}` | Get course by ID |
-| `PUT` | `/courses/{id}` | Update course details |
-| `PATCH` | `/courses/{id}/status` | Activate / deactivate course |
-| `DELETE` | `/courses/{id}` | Remove course |
-
-### `POST /courses`
-```json
-// Request Body
-{
-  "title": "Data Structures & Algorithms",
-  "departmentId": "uuid",
-  "credits": 4,
-  "duration": 16,     // weeks
-  "status": "ACTIVE"
-}
-// 201 Created
-```
-
----
-
-## 7. Curriculum
-
-> **Roles:** `ADMINISTRATOR`, `DEPARTMENT_HEAD`, `FACULTY`
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/curriculum` | Create curriculum for a course |
-| `GET` | `/curriculum/{id}` | Get curriculum by ID |
-| `GET` | `/curriculum/course/{courseId}` | Get curriculum for a course |
-| `PUT` | `/curriculum/{id}` | Update curriculum |
-| `DELETE` | `/curriculum/{id}` | Remove curriculum |
-
-### `POST /curriculum`
-```json
-// Request Body
-{
-  "courseId": "uuid",
-  "description": "Core CS fundamentals curriculum",
-  "modulesJSON": "{\"weeks\":[{\"week\":1,\"topic\":\"Arrays\"}]}",
-  "status": "ACTIVE"
-}
-// 201 Created
-```
-
----
-
-## 8. Exams
-
-> **Roles:** `ADMINISTRATOR`, `FACULTY`
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/exams` | Schedule a new exam |
-| `GET` | `/exams` | List all exams (paginated) |
-| `GET` | `/exams/{id}` | Get exam by ID |
-| `GET` | `/exams/course/{courseId}` | Get exams for a course |
-| `PUT` | `/exams/{id}` | Update exam |
-| `PATCH` | `/exams/{id}/status` | Change exam status |
-| `DELETE` | `/exams/{id}` | Cancel/remove exam |
-
-### `POST /exams`
-```json
-// Request Body
-{
-  "courseId": "uuid",
-  "type": "MIDTERM",      // ExamType: MIDTERM | FINAL | QUIZ | ASSIGNMENT | PRACTICAL
-  "date": "2025-06-15",
-  "status": "SCHEDULED"
-}
-// 201 Created
-```
-
----
-
-## 9. Grades
-
-> **Roles:** `FACULTY` (create/update), `STUDENT` (own), `ADMINISTRATOR`
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/grades` | Submit a grade |
-| `GET` | `/grades/{id}` | Get grade by ID |
-| `GET` | `/grades/exam/{examId}` | Get all grades for an exam |
-| `GET` | `/grades/student/{studentId}` | Get all grades for a student |
-| `PUT` | `/grades/{id}` | Update a grade |
-| `DELETE` | `/grades/{id}` | Remove a grade |
-
-### `POST /grades`
-```json
-// Request Body
-{
-  "examId": "uuid",
-  "studentId": "uuid",
-  "score": 87.5,      // 0.0 – 100.0 (validated)
-  "grade": "A",
-  "status": "PUBLISHED"   // GradeStatus: DRAFT | PUBLISHED | DISPUTED | FINALIZED
-}
-// 201 Created
-```
-
----
-
-## 10. Workload
-
-> **Roles:** `ADMINISTRATOR`, `DEPARTMENT_HEAD`
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/workload` | Assign workload to faculty |
-| `GET` | `/workload/{id}` | Get workload entry by ID |
-| `GET` | `/workload/faculty/{facultyId}` | Get all workload for a faculty |
-| `PUT` | `/workload/{id}` | Update workload entry |
-| `DELETE` | `/workload/{id}` | Remove workload entry |
-
-### `POST /workload`
-```json
-// Request Body
-{
-  "facultyId": "uuid",
-  "courseId": "uuid",
-  "hours": 40,
-  "semester": "SPRING 2025",
-  "status": "ACTIVE"
-}
-// 201 Created
-```
-
----
-
-## 11. Thesis
-
-> **Roles:** `STUDENT` (own), `FACULTY` (supervisor), `ADMINISTRATOR`
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/thesis` | Submit a thesis |
-| `GET` | `/thesis/{id}` | Get thesis by ID |
-| `GET` | `/thesis/student/{studentId}` | Get thesis for a student |
-| `GET` | `/thesis/supervisor/{facultyId}` | Get all thesis supervised by faculty |
-| `PUT` | `/thesis/{id}` | Update thesis |
-| `PATCH` | `/thesis/{id}/status` | Update thesis status |
-
-### `POST /thesis`
-```json
-// Request Body
-{
-  "studentId": "uuid",
-  "title": "AI in Healthcare — A Study",
-  "supervisorId": "uuid",
-  "submissionDate": "2025-09-30",
-  "status": "SUBMITTED"    // ThesisStatus: DRAFT | SUBMITTED | UNDER_REVIEW | APPROVED | REJECTED
-}
-// 201 Created
-```
-
----
-
-## 12. Student Documents
-
-> **Roles:** `STUDENT` (own), `ADMINISTRATOR`
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/student-documents` | Upload a document |
-| `GET` | `/student-documents/{id}` | Get document by ID |
-| `GET` | `/student-documents/student/{studentId}` | Get all documents for student |
-| `PATCH` | `/student-documents/{id}/verify` | Mark document verified |
-| `DELETE` | `/student-documents/{id}` | Remove document |
-
-### `POST /student-documents`
-```json
-// Request Body (multipart/form-data or JSON with URI)
-{
-  "studentId": "uuid",
-  "docType": "TRANSCRIPT",    // DocType enum
-  "fileUri": "https://storage.edusphere.com/docs/uuid.pdf",
-  "verificationStatus": false
-  // uploadDate auto-set via BaseEntity.createdAt
-}
-// 201 Created
-```
-
-### `PATCH /student-documents/{id}/verify`
-```json
-// Request Body
-{ "verificationStatus": true }
-// 200 OK
-```
-
----
-
-## 13. Research Projects
-
-> **Roles:** `FACULTY`, `ADMINISTRATOR`
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/research-projects` | Create a research project |
-| `GET` | `/research-projects` | List all projects (paginated) |
-| `GET` | `/research-projects/{id}` | Get project by ID |
-| `PUT` | `/research-projects/{id}` | Update project |
-| `PATCH` | `/research-projects/{id}/status` | Update project status |
-| `POST` | `/research-projects/{id}/faculty` | Add co-investigator faculty |
-| `DELETE` | `/research-projects/{id}/faculty/{facultyId}` | Remove co-investigator |
-| `POST` | `/research-projects/{id}/students` | Add student to project |
-| `DELETE` | `/research-projects/{id}/students/{studentId}` | Remove student from project |
-
-### `POST /research-projects`
-```json
-// Request Body
-{
-  "title": "Quantum Computing Applications",
-  "facultyId": "uuid",         // Principal Investigator
-  "startDate": "2025-03-01",
-  "endDate": "2026-03-01",
-  "status": "ONGOING",         // ProjectStatus enum
-  "facultyMemberIds": ["uuid", "uuid"],   // co-investigators (optional)
-  "studentIds": ["uuid"]                  // optional
-}
-// 201 Created
-```
-
----
-
-## 14. Notifications
-
-> **Roles:** `ADMINISTRATOR` (create), any authenticated user (own)
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/notifications` | Send a notification |
-| `GET` | `/notifications/me` | Get all notifications for current user |
-| `PATCH` | `/notifications/{id}/read` | Mark notification as read |
-| `DELETE` | `/notifications/{id}` | Delete a notification |
-| `PATCH` | `/notifications/me/read-all` | Mark all as read |
-
-### `POST /notifications`
-```json
-// Request Body
-{
-  "userId": "uuid",
-  "message": "Your thesis has been approved.",
-  "category": "ACADEMIC",     // NotificationType enum
-  "entityId": "uuid"          // optional — related record ID
-}
-// 201 Created
-```
-
-### `GET /notifications/me`
-```
-Query Params:
-  read    boolean  filter by read status
-  page    int
-  size    int
-```
-
----
-
-## 15. Audit Logs
-
-> **Roles:** `ADMINISTRATOR`, `COMPLIANCE_OFFICER`
-> Audit logs are **system-generated** (on every create/update/delete). Only GET endpoints are exposed.
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/audit-logs` | List all audit log entries (paginated) |
-| `GET` | `/audit-logs/{id}` | Get audit log entry by ID |
-| `GET` | `/audit-logs/user/{userId}` | Get all logs for a specific user |
-| `GET` | `/audit-logs/resource/{resource}` | Get all logs for a resource type |
-
-### `GET /audit-logs`
-```
-Query Params:
-  userId    uuid    filter by user
-  action    string  filter by action (CREATE, UPDATE, DELETE)
-  resource  string  filter by resource
-  from      date    ISO date
-  to        date    ISO date
-  page      int
-  size      int
-```
-```json
-// 200 OK
-{
-  "content": [
-    {
-      "id": "uuid",
-      "userId": "uuid",
-      "action": "UPDATE",
-      "resource": "STUDENT",
-      "createdAt": "2025-02-26T01:00:00Z"
-    }
-  ]
-}
-```
-
----
-
-## 16. Audits
-
-> **Roles:** `COMPLIANCE_OFFICER`, `ADMINISTRATOR`
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/audits` | Create an audit |
-| `GET` | `/audits` | List all audits (paginated) |
-| `GET` | `/audits/{id}` | Get audit by ID |
-| `PUT` | `/audits/{id}` | Update audit details |
-| `PATCH` | `/audits/{id}/status` | Update audit status |
-| `DELETE` | `/audits/{id}` | Remove audit |
-
-### `POST /audits`
-```json
-// Request Body
-{
-  "officerId": "uuid",
-  "scope": "Finance Department Q1 2025",
-  "findings": "No critical violations found.",
-  "auditDate": "2025-03-15",
-  "status": "OPEN"    // AuditStatus enum: OPEN | IN_PROGRESS | COMPLETED | CLOSED
-}
-// 201 Created
-```
-
----
-
-## 17. Compliance Records
-
-> **Roles:** `COMPLIANCE_OFFICER`, `ADMINISTRATOR`
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/compliance-records` | Create a compliance record |
-| `GET` | `/compliance-records` | List all records (paginated) |
-| `GET` | `/compliance-records/{id}` | Get record by ID |
-| `GET` | `/compliance-records/entity/{entityId}` | Get all records for an entity |
-| `PUT` | `/compliance-records/{id}` | Update record |
-| `DELETE` | `/compliance-records/{id}` | Remove record |
-
-### `POST /compliance-records`
-```json
-// Request Body
-{
-  "recordedById": "uuid",          // ComplianceOfficer user ID
-  "entityId": "uuid",              // ID of the entity being checked
-  "entityType": "DEPARTMENT",      // e.g. DEPARTMENT | FACULTY | STUDENT | COURSE
-  "complianceType": "ACADEMIC",    // ComplianceType enum
-  "result": "PASS",                // ComplianceResult enum: PASS | FAIL | PENDING | DEFERRED | NOT_APPLICABLE
-  "complianceDate": "2025-03-10",
-  "notes": "All documentation in order."
-}
-// 201 Created
-```
-
----
-
-## 18. Reports
-
-> **Roles:** `ADMINISTRATOR`, `COMPLIANCE_OFFICER`, `REGULATOR`
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/reports` | Generate a report |
-| `GET` | `/reports` | List all reports (paginated) |
-| `GET` | `/reports/{id}` | Get report by ID |
-| `GET` | `/reports/department/{departmentId}` | Get reports for a department |
-| `PATCH` | `/reports/{id}/status` | Publish / archive a report |
-| `DELETE` | `/reports/{id}` | Remove report |
-
-### `POST /reports`
-```json
-// Request Body
-{
-  "generatedById": "uuid",        // User who is generating the report
-  "departmentId": "uuid",         // optional — null for institution-wide reports
-  "scope": "ACADEMIC",            // ReportScope enum: DEPARTMENT | INSTITUTION | FINANCIAL | COMPLIANCE | ACADEMIC | RESEARCH
-  "metrics": "{\"passRate\":92.5,\"totalStudents\":340}",  // JSON string
-  "status": "DRAFT"               // Status enum: ACTIVE (Published) | INACTIVE (Draft/Archived)
-  // generatedDate auto-set via BaseEntity.createdAt
-}
-// 201 Created
-```
-
-### `GET /reports`
-```
-Query Params:
-  scope         string  filter by ReportScope
-  departmentId  uuid    filter by department
-  generatedById uuid    filter by author
-  status        string  filter by Status
-  from          date    filter by date range
-  to            date    filter by date range
-  page          int
-  size          int
-```
-
----
-
-## 19. Error Responses
-
-All endpoints return a unified error envelope on failure:
+**Error Response `401 Unauthorized`:**
 
 ```json
 {
-  "timeStamp": "2025-02-26T01:00:00Z",
-  "status": 404,
-  "error": "Not Found",
-  "message": "Resource not found",
-  "path": "/api/v1/students/uuid",
-  "validationError": null
-}
-```
-
-| HTTP Status | Trigger |
-|---|---|
-| `400 Bad Request` | Validation failure (`@Valid`) — `validationError` map is populated |
-| `401 Unauthorized` | Missing or invalid JWT (`InvalidCredentialsException`) |
-| `403 Forbidden` | Insufficient role/permission (`UnauthorizedAccessException`, `InsufficientPermissionException`) |
-| `404 Not Found` | Entity not found (`ResourceNotFoundException`) |
-| `409 Conflict` | Duplicate record / DB constraint violation (`ResourceAlreadyExistsException`, `DataIntegrityViolationException`) |
-| `502 Bad Gateway` | External service failure (`ExternalServiceException`) |
-| `500 Internal Server Error` | Unhandled exception |
-
-### Validation Error Response Example
-```json
-{
-  "timeStamp": "2025-02-26T01:00:00Z",
-  "status": 400,
-  "error": "Bad Request",
-  "message": "Validation failed",
-  "path": "/api/v1/grades",
-  "validationError": {
-    "score": "Score cannot be greater than 100",
-    "studentId": "must not be null"
+  "success": false,
+  "error": {
+    "code": "INVALID_CREDENTIALS",
+    "message": "Phone number or password is incorrect"
   }
 }
 ```
 
 ---
 
-## 20. Enum Reference
+### POST /auth/register
 
-### `Role`
-| Value | Description |
-|---|---|
-| `STUDENT` | Enrolled student |
-| `FACULTY` | Teaching/research faculty member |
-| `ADMINISTRATOR` | System administrator |
-| `DEPARTMENT_HEAD` | Head of a department |
-| `COMPLIANCE_OFFICER` | Handles audits and compliance |
-| `REGULATOR` | External regulator with read access |
+Creates a new user account.
 
-### `Status`
-| Value | Description |
-|---|---|
-| `ACTIVE` | Record is active / enabled |
-| `INACTIVE` | Record is disabled / archived |
+**Auth Required:** ❌ No
 
-### `Gender`
-`MALE` · `FEMALE` · `OTHER`
+**Request Body:**
 
-### `ExamType`
-`MIDTERM` · `FINAL` · `QUIZ` · `ASSIGNMENT` · `PRACTICAL`
+```json
+{
+  "name": "John Doe",
+  "phone": "9876543210",
+  "password": "securePassword123"
+}
+```
 
-### `GradeStatus`
-`DRAFT` · `PUBLISHED` · `DISPUTED` · `FINALIZED`
+| Field    | Type   | Required | Description              |
+|----------|--------|----------|--------------------------|
+| name     | string | ✅ Yes   | Full name of the user    |
+| phone    | string | ✅ Yes   | Mobile phone number      |
+| password | string | ✅ Yes   | Minimum 8-character password |
 
-### `AuditStatus`
-`OPEN` · `IN_PROGRESS` · `COMPLETED` · `CLOSED`
+**Success Response `201 Created`:**
 
-### `ThesisStatus`
-`DRAFT` · `SUBMITTED` · `UNDER_REVIEW` · `APPROVED` · `REJECTED`
+```json
+{
+  "success": true,
+  "data": {
+    "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "user": {
+      "id": "u2",
+      "name": "John Doe",
+      "phone": "9876543210"
+    }
+  },
+  "message": "Registration successful"
+}
+```
 
-### `ProjectStatus`
-`PROPOSED` · `ONGOING` · `COMPLETED` · `CANCELLED`
+**Error Response `422 Unprocessable Entity`:**
 
-### `ComplianceType`
-_(defined in your enum)_ — types of compliance checks (e.g. `ACADEMIC`, `FINANCIAL`, `OPERATIONAL`)
-
-### `ComplianceResult`
-`PASS` · `FAIL` · `PENDING` · `DEFERRED` · `NOT_APPLICABLE`
-
-### `ReportScope`
-`DEPARTMENT` · `INSTITUTION` · `FINANCIAL` · `COMPLIANCE` · `ACADEMIC` · `RESEARCH`
-
-### `NotificationType`
-_(defined in your enum)_ — types of system notifications
-
-### `DocType`
-_(defined in your enum)_ — student document types (e.g. `TRANSCRIPT`, `ID_PROOF`, `CERTIFICATE`)
+```json
+{
+  "success": false,
+  "error": {
+    "code": "PHONE_ALREADY_REGISTERED",
+    "message": "An account with this phone number already exists"
+  }
+}
+```
 
 ---
 
-*Generated for EduSphere v1 · Last updated: 2026-02-26*
+### POST /auth/logout
+
+Invalidates the current user session and access token.
+
+**Auth Required:** ✅ Yes
+
+**Request Body:** None
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": null,
+  "message": "Logged out successfully"
+}
+```
+
+---
+
+## 2. Banners
+
+### GET /banners
+
+Returns a list of promotional banners to display on the home screen carousel.
+
+**Auth Required:** ❌ No
+
+**Query Parameters:** None
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "banner_1",
+      "title": "Full Body Checkup",
+      "subtitle": "Get 20% Off today!",
+      "button_text": "Book Now",
+      "image_url": "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&q=80&w=500",
+      "gradient_start_color": "#10217D",
+      "gradient_end_color": "#1557B0",
+      "button_color": "#FFFFFF",
+      "button_text_color": "#10217D"
+    },
+    {
+      "id": "banner_2",
+      "title": "Health Package",
+      "subtitle": "Comprehensive health check",
+      "button_text": "Learn More",
+      "image_url": "https://images.unsplash.com/photo-1579154204601-01588f351e67?auto=format&fit=crop&q=80&w=500",
+      "gradient_start_color": "#FF9431",
+      "gradient_end_color": "#FF8C00",
+      "button_color": "#FFFFFF",
+      "button_text_color": "#FF9431"
+    }
+  ],
+  "message": "OK"
+}
+```
+
+**BannerModel Fields:**
+
+| Field               | Type   | Description                              |
+|---------------------|--------|------------------------------------------|
+| id                  | string | Unique banner identifier                 |
+| title               | string | Primary headline text                    |
+| subtitle            | string | Supporting text                          |
+| button_text         | string | CTA button label                         |
+| image_url           | string | URL of the banner image                  |
+| gradient_start_color | string | Hex color for gradient start            |
+| gradient_end_color  | string | Hex color for gradient end               |
+| button_color        | string | Hex color for the CTA button background  |
+| button_text_color   | string | Hex color for the CTA button text        |
+
+---
+
+## 3. Organs
+
+### GET /organs
+
+Returns the list of organ categories used for filtering lab tests.
+
+**Auth Required:** ❌ No
+
+**Query Parameters:** None
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "org_1",
+      "name": "Heart",
+      "icon_key": "heart_pulse",
+      "color": "#F44336"
+    },
+    {
+      "id": "org_2",
+      "name": "Kidney",
+      "icon_key": "tablets",
+      "color": "#FF9800"
+    },
+    {
+      "id": "org_3",
+      "name": "Liver",
+      "icon_key": "wine_bottle",
+      "color": "#795548"
+    },
+    {
+      "id": "org_4",
+      "name": "Lungs",
+      "icon_key": "lungs",
+      "color": "#2196F3"
+    },
+    {
+      "id": "org_5",
+      "name": "Brain",
+      "icon_key": "brain",
+      "color": "#E91E63"
+    },
+    {
+      "id": "org_6",
+      "name": "Stomach",
+      "icon_key": "burger",
+      "color": "#4CAF50"
+    }
+  ],
+  "message": "OK"
+}
+```
+
+**Organ Fields:**
+
+| Field    | Type   | Description                                        |
+|----------|--------|----------------------------------------------------|
+| id       | string | Unique organ identifier                            |
+| name     | string | Display name of the organ                          |
+| icon_key | string | Key mapping to a client-side icon (FontAwesome)    |
+| color    | string | Hex color used for the icon and accent             |
+
+---
+
+## 4. Diseases
+
+### GET /diseases
+
+Returns a list of disease categories used to filter relevant lab tests.
+
+**Auth Required:** ❌ No
+
+**Query Parameters:** None
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "dis_1",
+      "name": "Fever",
+      "icon_key": "temperature_high",
+      "color": "#F44336"
+    },
+    {
+      "id": "dis_2",
+      "name": "Covid-19",
+      "icon_key": "virus",
+      "color": "#9C27B0"
+    },
+    {
+      "id": "dis_3",
+      "name": "Diabetes",
+      "icon_key": "syringe",
+      "color": "#2196F3"
+    },
+    {
+      "id": "dis_4",
+      "name": "Heart",
+      "icon_key": "heart_pulse",
+      "color": "#EF5350"
+    },
+    {
+      "id": "dis_5",
+      "name": "Kidney",
+      "icon_key": "tablets",
+      "color": "#FF9800"
+    }
+  ],
+  "message": "OK"
+}
+```
+
+**Disease Fields:**
+
+| Field    | Type   | Description                                     |
+|----------|--------|-------------------------------------------------|
+| id       | string | Unique disease identifier                       |
+| name     | string | Human-readable disease name                     |
+| icon_key | string | Key mapping to a client-side icon (FontAwesome) |
+| color    | string | Hex display color for the icon                  |
+
+---
+
+## 5. Services (Lab Tests)
+
+### GET /services/popular
+
+Returns the list of most popular lab test services shown on the home screen.
+
+**Auth Required:** ❌ No
+
+**Query Parameters:** None
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "1",
+      "name": "Complete Blood Count (CBC)",
+      "price": 50.0,
+      "duration_minutes": 15,
+      "description": "Measures different parts of the blood. Vital for overall health."
+    },
+    {
+      "id": "2",
+      "name": "Thyroid Profile",
+      "price": 80.0,
+      "duration_minutes": 20,
+      "description": "Checks thyroid function and hormone levels."
+    },
+    {
+      "id": "3",
+      "name": "Liver Function Test",
+      "price": 70.0,
+      "duration_minutes": 20,
+      "description": "Screening for liver damage and enzymes."
+    },
+    {
+      "id": "4",
+      "name": "Lipid Profile",
+      "price": 60.0,
+      "duration_minutes": 15,
+      "description": "Cholesterol and triglycerides check. Important for heart health."
+    },
+    {
+      "id": "5",
+      "name": "Kidney Function Test",
+      "price": 90.0,
+      "duration_minutes": 20,
+      "description": "Check kidney health and creatinine levels."
+    }
+  ],
+  "message": "OK"
+}
+```
+
+---
+
+### GET /services/by-organ/:organName
+
+Returns all lab tests associated with a specific organ category.
+
+**Auth Required:** ❌ No
+
+**Path Parameters:**
+
+| Parameter | Type   | Description                             |
+|-----------|--------|-----------------------------------------|
+| organName | string | Name of the organ (e.g., `Heart`)       |
+
+**Example Request:** `GET /services/by-organ/Heart`
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "1",
+      "name": "Complete Blood Count (CBC)",
+      "price": 50.0,
+      "duration_minutes": 15,
+      "description": "Measures different parts of the blood. Vital for overall health."
+    },
+    {
+      "id": "4",
+      "name": "Lipid Profile",
+      "price": 60.0,
+      "duration_minutes": 15,
+      "description": "Cholesterol and triglycerides check."
+    }
+  ],
+  "message": "OK"
+}
+```
+
+**Error Response `404 Not Found`:**
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "ORGAN_NOT_FOUND",
+    "message": "No organ found with name 'Pancreas'"
+  }
+}
+```
+
+---
+
+### GET /services/by-disease/:diseaseName
+
+Returns all lab tests relevant to a specific disease category.
+
+**Auth Required:** ❌ No
+
+**Path Parameters:**
+
+| Parameter   | Type   | Description                                |
+|-------------|--------|--------------------------------------------|
+| diseaseName | string | Name of the disease (e.g., `Diabetes`)     |
+
+**Example Request:** `GET /services/by-disease/Diabetes`
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "2",
+      "name": "Thyroid Profile",
+      "price": 80.0,
+      "duration_minutes": 20,
+      "description": "Checks thyroid function and hormone levels."
+    },
+    {
+      "id": "5",
+      "name": "Kidney Function Test",
+      "price": 90.0,
+      "duration_minutes": 20,
+      "description": "Check kidney health and creatinine levels."
+    }
+  ],
+  "message": "OK"
+}
+```
+
+---
+
+### GET /services/:id
+
+Returns detailed information for a single service.
+
+**Auth Required:** ❌ No
+
+**Path Parameters:**
+
+| Parameter | Type   | Description              |
+|-----------|--------|--------------------------|
+| id        | string | Unique service identifier |
+
+**Example Request:** `GET /services/1`
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "1",
+    "name": "Complete Blood Count (CBC)",
+    "price": 50.0,
+    "duration_minutes": 15,
+    "description": "Measures different parts of the blood. Vital for overall health."
+  },
+  "message": "OK"
+}
+```
+
+**Service Model Fields:**
+
+| Field            | Type   | Description                            |
+|------------------|--------|----------------------------------------|
+| id               | string | Unique service identifier              |
+| name             | string | Name of the lab test                   |
+| price            | number | Price in INR (₹)                       |
+| duration_minutes | integer| Estimated time to complete the test    |
+| description      | string | Short description of what is measured  |
+
+---
+
+## 6. Labs
+
+### GET /labs
+
+Returns all available diagnostic labs. Supports optional filtering by service availability.
+
+**Auth Required:** ❌ No
+
+**Query Parameters:**
+
+| Parameter  | Type   | Required | Description                                  |
+|------------|--------|----------|----------------------------------------------|
+| service_id | string | ❌ No    | Filter labs offering a specific service       |
+| lat        | number | ❌ No    | User latitude for distance-based sorting      |
+| lng        | number | ❌ No    | User longitude for distance-based sorting     |
+
+**Example Request:** `GET /labs`
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "l1",
+      "name": "City Health Lab",
+      "address": "123 Main St, New York, NY",
+      "distance": 2.5,
+      "rating": 4.8,
+      "image_url": "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&q=80&w=1000",
+      "services": [
+        {
+          "id": "1",
+          "name": "Complete Blood Count (CBC)",
+          "price": 50.0,
+          "duration_minutes": 15,
+          "description": "Measures different parts of the blood."
+        }
+      ]
+    },
+    {
+      "id": "l2",
+      "name": "Advanced Diagnostics",
+      "address": "456 Elm Ave, Brooklyn, NY",
+      "distance": 4.1,
+      "rating": 4.5,
+      "image_url": "https://images.unsplash.com/photo-1579684385127-1ef15d508118?auto=format&fit=crop&q=80&w=1000",
+      "services": []
+    }
+  ],
+  "message": "OK"
+}
+```
+
+**Lab Model Fields:**
+
+| Field     | Type           | Description                                 |
+|-----------|----------------|---------------------------------------------|
+| id        | string         | Unique lab identifier                       |
+| name      | string         | Name of the diagnostic lab                  |
+| address   | string         | Full street address                         |
+| distance  | number         | Distance in km from the user's location     |
+| rating    | number         | Average star rating (1.0 – 5.0)             |
+| image_url | string         | URL to the lab's cover image                |
+| services  | Service[]      | List of services offered by this lab        |
+
+---
+
+### GET /labs/:id
+
+Returns detailed information for a single lab, including all available services.
+
+**Auth Required:** ❌ No
+
+**Path Parameters:**
+
+| Parameter | Type   | Description           |
+|-----------|--------|-----------------------|
+| id        | string | Unique lab identifier |
+
+**Example Request:** `GET /labs/l1`
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "l1",
+    "name": "City Health Lab",
+    "address": "123 Main St, New York, NY",
+    "distance": 2.5,
+    "rating": 4.8,
+    "image_url": "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d",
+    "services": [
+      {
+        "id": "1",
+        "name": "Complete Blood Count (CBC)",
+        "price": 50.0,
+        "duration_minutes": 15,
+        "description": "Measures different parts of the blood."
+      }
+    ]
+  },
+  "message": "OK"
+}
+```
+
+**Error Response `404 Not Found`:**
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "LAB_NOT_FOUND",
+    "message": "No lab found with ID 'l99'"
+  }
+}
+```
+
+---
+
+### GET /labs/by-service/:serviceId
+
+Returns all labs that offer a specific lab test service. This is used in the `LabsForServiceScreen`.
+
+**Auth Required:** ❌ No
+
+**Path Parameters:**
+
+| Parameter | Type   | Description                      |
+|-----------|--------|----------------------------------|
+| serviceId | string | The service/test ID to filter by |
+
+**Example Request:** `GET /labs/by-service/1`
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "l1",
+      "name": "City Health Lab",
+      "address": "123 Main St, New York, NY",
+      "distance": 2.5,
+      "rating": 4.8,
+      "image_url": "https://images.unsplash.com/...",
+      "services": []
+    },
+    {
+      "id": "l4",
+      "name": "Prime Diagnostic Centre",
+      "address": "321 Pine St, Bronx, NY",
+      "distance": 8.2,
+      "rating": 4.6,
+      "image_url": "https://images.unsplash.com/...",
+      "services": []
+    }
+  ],
+  "message": "OK"
+}
+```
+
+---
+
+## 7. Bookings
+
+### GET /bookings
+
+Returns the authenticated user's appointment booking history.
+
+**Auth Required:** ✅ Yes
+
+**Query Parameters:**
+
+| Parameter | Type   | Required | Description                                           |
+|-----------|--------|----------|-------------------------------------------------------|
+| status    | string | ❌ No    | Filter by status: `pending`, `confirmed`, `completed`, `cancelled` |
+
+**Example Request:** `GET /bookings`
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "b1",
+      "lab_name": "City Health Lab",
+      "service_name": "Complete Blood Count (CBC)",
+      "date": "2024-03-01",
+      "time": "10:00",
+      "status": "completed",
+      "patient_name": "John Doe",
+      "visit_type": "Lab Visit",
+      "address": null
+    },
+    {
+      "id": "b2",
+      "lab_name": "Advanced Diagnostics",
+      "service_name": "Lipid Profile",
+      "date": "2024-03-04",
+      "time": "14:30",
+      "status": "confirmed",
+      "patient_name": "John Doe",
+      "visit_type": "Home Collection",
+      "address": "456 Park Ave, New York"
+    }
+  ],
+  "message": "OK"
+}
+```
+
+**Booking Model Fields:**
+
+| Field        | Type   | Description                                                         |
+|--------------|--------|---------------------------------------------------------------------|
+| id           | string | Unique booking identifier                                           |
+| lab_name     | string | Name of the diagnostic lab                                          |
+| service_name | string | Name of the test booked                                             |
+| date         | string | Appointment date in `YYYY-MM-DD` format                             |
+| time         | string | Appointment time in `HH:mm` (24h) format                           |
+| status       | string | One of: `pending`, `confirmed`, `completed`, `cancelled`           |
+| patient_name | string | Name of the patient (self or family member)                         |
+| visit_type   | string | `Lab Visit` or `Home Collection`                                    |
+| address      | string | Home address for home collection (null for lab visits)              |
+
+---
+
+### POST /bookings
+
+Creates a new appointment booking. This is triggered when the user completes the 4-step booking flow and confirms payment.
+
+**Auth Required:** ✅ Yes
+
+**Request Body:**
+
+```json
+{
+  "lab_id": "l1",
+  "service_id": "1",
+  "patient_name": "John Doe",
+  "patient_phone": "9876543210",
+  "patient_gender": "Male",
+  "date": "2024-03-10",
+  "time": "10:00",
+  "visit_type": "Lab Visit",
+  "address": null,
+  "booking_for": "Self"
+}
+```
+
+| Field          | Type   | Required | Description                                          |
+|----------------|--------|----------|------------------------------------------------------|
+| lab_id         | string | ✅ Yes   | ID of the selected lab                               |
+| service_id     | string | ✅ Yes   | ID of the selected test/service                      |
+| patient_name   | string | ✅ Yes   | Full name of the patient                             |
+| patient_phone  | string | ✅ Yes   | 10-digit contact number                              |
+| patient_gender | string | ✅ Yes   | `Male`, `Female`, or `Other`                         |
+| date           | string | ✅ Yes   | Appointment date in `YYYY-MM-DD` format              |
+| time           | string | ✅ Yes   | Appointment time in `HH:mm` (24h) format             |
+| visit_type     | string | ✅ Yes   | `Lab Visit` or `Home Collection`                     |
+| address        | string | ❌ No    | Required if `visit_type` is `Home Collection`        |
+| booking_for    | string | ✅ Yes   | `Self` or `Family`                                   |
+
+**Success Response `201 Created`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "b3",
+    "lab_name": "City Health Lab",
+    "service_name": "Complete Blood Count (CBC)",
+    "date": "2024-03-10",
+    "time": "10:00",
+    "status": "pending",
+    "patient_name": "John Doe",
+    "visit_type": "Lab Visit",
+    "address": null
+  },
+  "message": "Booking requested successfully! Admin will confirm shortly."
+}
+```
+
+**Error Response `422 Unprocessable Entity`:**
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "SLOT_UNAVAILABLE",
+    "message": "The selected time slot is no longer available"
+  }
+}
+```
+
+**Home Collection Distance Error `422`:**
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "OUT_OF_RANGE",
+    "message": "Sorry, this location is more than 10km away."
+  }
+}
+```
+
+---
+
+### GET /bookings/:id
+
+Returns detailed information for a single booking.
+
+**Auth Required:** ✅ Yes
+
+**Path Parameters:**
+
+| Parameter | Type   | Description               |
+|-----------|--------|---------------------------|
+| id        | string | Unique booking identifier |
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "b1",
+    "lab_name": "City Health Lab",
+    "service_name": "Complete Blood Count (CBC)",
+    "date": "2024-03-01",
+    "time": "10:00",
+    "status": "completed",
+    "patient_name": "John Doe",
+    "visit_type": "Lab Visit",
+    "address": null
+  },
+  "message": "OK"
+}
+```
+
+---
+
+### PATCH /bookings/:id/cancel
+
+Cancels a pending or confirmed booking.
+
+**Auth Required:** ✅ Yes
+
+**Path Parameters:**
+
+| Parameter | Type   | Description               |
+|-----------|--------|---------------------------|
+| id        | string | Unique booking identifier |
+
+**Request Body:** None
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "b2",
+    "status": "cancelled"
+  },
+  "message": "Booking cancelled successfully"
+}
+```
+
+**Error Response `400 Bad Request`:**
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "CANNOT_CANCEL",
+    "message": "Completed or already cancelled bookings cannot be cancelled"
+  }
+}
+```
+
+---
+
+## 8. Family Members
+
+### GET /users/me/family-members
+
+Returns all family members linked to the authenticated user's account.
+
+**Auth Required:** ✅ Yes
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "1",
+      "name": "Jane Doe",
+      "relation": "Spouse",
+      "phone": "9876543210",
+      "gender": "Female",
+      "age": "28"
+    }
+  ],
+  "message": "OK"
+}
+```
+
+**FamilyMember Fields:**
+
+| Field    | Type   | Description                                                     |
+|----------|--------|-----------------------------------------------------------------|
+| id       | string | Unique family member identifier                                 |
+| name     | string | Full name of the family member                                  |
+| relation | string | Relationship: `Mother`, `Father`, `Spouse`, `Child`, or `Other`|
+| phone    | string | Contact number                                                  |
+| gender   | string | `Male`, `Female`, or `Other`                                    |
+| age      | string | Age of the family member                                        |
+
+---
+
+### POST /users/me/family-members
+
+Adds a new family member to the authenticated user's profile.
+
+**Auth Required:** ✅ Yes
+
+**Request Body:**
+
+```json
+{
+  "name": "Robert Doe",
+  "relation": "Father",
+  "phone": "9123456780",
+  "gender": "Male",
+  "age": "58"
+}
+```
+
+| Field    | Type   | Required | Description                                                     |
+|----------|--------|----------|-----------------------------------------------------------------|
+| name     | string | ✅ Yes   | Full name of the family member                                  |
+| relation | string | ✅ Yes   | `Mother`, `Father`, `Spouse`, `Child`, or `Other`               |
+| phone    | string | ✅ Yes   | Contact number                                                  |
+| gender   | string | ✅ Yes   | `Male`, `Female`, or `Other`                                    |
+| age      | string | ✅ Yes   | Age of the family member                                        |
+
+**Success Response `201 Created`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "2",
+    "name": "Robert Doe",
+    "relation": "Father",
+    "phone": "9123456780",
+    "gender": "Male",
+    "age": "58"
+  },
+  "message": "Family member added successfully"
+}
+```
+
+---
+
+### DELETE /users/me/family-members/:id
+
+Removes a family member from the authenticated user's profile.
+
+**Auth Required:** ✅ Yes
+
+**Path Parameters:**
+
+| Parameter | Type   | Description                          |
+|-----------|--------|--------------------------------------|
+| id        | string | Unique family member identifier      |
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": null,
+  "message": "Family member removed successfully"
+}
+```
+
+**Error Response `404 Not Found`:**
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "MEMBER_NOT_FOUND",
+    "message": "No family member found with ID '99'"
+  }
+}
+```
+
+---
+
+## 9. Payments
+
+### GET /payments
+
+Returns the authenticated user's payment transaction history.
+
+**Auth Required:** ✅ Yes
+
+**Query Parameters:**
+
+| Parameter | Type   | Required | Description                               |
+|-----------|--------|----------|-------------------------------------------|
+| status    | string | ❌ No    | Filter: `Success` or `Failed`             |
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "total_spent": 170.0,
+    "transactions": [
+      {
+        "id": "pay_1",
+        "title": "Thyroid Profile",
+        "lab": "City Lab",
+        "date": "Oct 24, 2023",
+        "amount": 50.0,
+        "status": "Success",
+        "booking_id": "b1"
+      },
+      {
+        "id": "pay_2",
+        "title": "Lipid Profile",
+        "lab": "Health Plus",
+        "date": "Sep 12, 2023",
+        "amount": 60.0,
+        "status": "Success",
+        "booking_id": "b2"
+      },
+      {
+        "id": "pay_3",
+        "title": "Full Body Checkup",
+        "lab": "MediCare",
+        "date": "Aug 05, 2023",
+        "amount": 120.0,
+        "status": "Failed",
+        "booking_id": "b3"
+      }
+    ]
+  },
+  "message": "OK"
+}
+```
+
+**Transaction Fields:**
+
+| Field      | Type   | Description                           |
+|------------|--------|---------------------------------------|
+| id         | string | Unique payment transaction ID         |
+| title      | string | Name of the lab test paid for         |
+| lab        | string | Lab name where the test was conducted |
+| date       | string | Human-readable transaction date       |
+| amount     | number | Amount paid in INR (₹)                |
+| status     | string | `Success` or `Failed`                 |
+| booking_id | string | Associated booking ID                 |
+
+---
+
+### POST /payments/initiate
+
+Initiates a payment after the user confirms a booking. Triggers an OTP-based verification flow.
+
+**Auth Required:** ✅ Yes
+
+**Request Body:**
+
+```json
+{
+  "booking_id": "b3",
+  "amount": 50.0,
+  "payment_method": "UPI"
+}
+```
+
+| Field          | Type   | Required | Description                                     |
+|----------------|--------|----------|-------------------------------------------------|
+| booking_id     | string | ✅ Yes   | The booking this payment is for                 |
+| amount         | number | ✅ Yes   | Payment amount in INR — service price + ₹10 if Home Collection |
+| payment_method | string | ✅ Yes   | e.g., `UPI`, `Card`, `Net Banking`             |
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "payment_id": "pay_new_1",
+    "otp_sent": true,
+    "masked_phone": "******3210"
+  },
+  "message": "OTP sent for payment verification"
+}
+```
+
+---
+
+### GET /payments/:id
+
+Returns details of a specific payment transaction.
+
+**Auth Required:** ✅ Yes
+
+**Path Parameters:**
+
+| Parameter | Type   | Description                 |
+|-----------|--------|-----------------------------|
+| id        | string | Unique payment transaction ID |
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "pay_1",
+    "title": "Thyroid Profile",
+    "lab": "City Lab",
+    "date": "Oct 24, 2023",
+    "amount": 50.0,
+    "status": "Success",
+    "booking_id": "b1"
+  },
+  "message": "OK"
+}
+```
+
+---
+
+## 10. User Profile
+
+### GET /users/me
+
+Returns the authenticated user's profile information.
+
+**Auth Required:** ✅ Yes
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "u1",
+    "name": "Test User",
+    "phone": "9876543210",
+    "family_members_count": 1
+  },
+  "message": "OK"
+}
+```
+
+---
+
+### PATCH /users/me
+
+Updates the authenticated user's name or phone number.
+
+**Auth Required:** ✅ Yes
+
+**Request Body:**
+
+```json
+{
+  "name": "John Doe Updated",
+  "phone": "9000000001"
+}
+```
+
+| Field | Type   | Required | Description               |
+|-------|--------|----------|---------------------------|
+| name  | string | ❌ No    | Updated full name          |
+| phone | string | ❌ No    | Updated phone number       |
+
+**Success Response `200 OK`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "u1",
+    "name": "John Doe Updated",
+    "phone": "9000000001"
+  },
+  "message": "Profile updated successfully"
+}
+```
+
+---
+
+## Appendix — Booking Status Lifecycle
+
+```
+[POST /bookings]
+      │
+      ▼
+   pending
+      │
+      ├── Admin confirms ──► confirmed
+      │                           │
+      │                           ├── Test done ──► completed
+      │                           │
+      │                           └── User cancels ──► cancelled
+      │
+      └── User cancels ──► cancelled
+```
+
+## Appendix — Home Collection Pricing
+
+When the user selects **Home Collection** as the visit type, an additional ₹10 surcharge is added to the service price:
+
+```
+Total Amount = Service Price + ₹10 (Home Collection fee)
+```
+
+This is enforced both in the UI (booking review step) and should be validated server-side during payment initiation.
+
+## Appendix — Available Time Slots
+
+The booking flow currently offers the following fixed appointment slots:
+
+| Slot | Time       |
+|------|------------|
+| 1    | 8:00 AM    |
+| 2    | 9:00 AM    |
+| 3    | 10:00 AM   |
+| 4    | 11:00 AM   |
+| 5    | 2:00 PM    |
+| 6    | 4:00 PM    |
+| 7    | 5:00 PM    |
+
+Appointments can be booked up to **30 days** in advance.
+
+---
+
